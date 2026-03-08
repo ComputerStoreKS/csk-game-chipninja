@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Chip Ninja | CSK Games | Computer Store Kansas</title>
+  <meta name="description" content="Chip Ninja — slice the old processors, spare the new ones! From Computer Store Kansas in Topeka, KS." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:     #05090f;
+      --panel:  #0d1a2e;
+      --border: #1a3a5c;
+      --blue:   #0366d6;
+      --cyan:   #00d4ff;
+      --green:  #10b981;
+      --orange: #ff6b35;
+      --red:    #ef4444;
+      --amber:  #f59e0b;
+      --gray:   #6b8caa;
+      --white:  #ffffff;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      font-family: 'Exo 2', sans-serif;
+      color: var(--white);
+      touch-action: none;
+      user-select: none;
+    }
+
+    /* Circuit grid bg */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(3,102,214,.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(3,102,214,.06) 1px, transparent 1px);
+      background-size: 32px 32px;
+      pointer-events: none; z-index: 0;
+    }
+
+    /* Scanlines */
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(
+        0deg, transparent, transparent 2px,
+        rgba(0,0,0,0.07) 2px, rgba(0,0,0,0.07) 4px
+      );
+      pointer-events: none; z-index: 999;
+    }
+
+    #wrap {
+      position: relative; z-index: 1;
+      display: flex; flex-direction: column;
+      align-items: center; height: 100vh;
+      padding: 8px 8px 0;
+      gap: 6px;
+    }
+
+    /* ── HEADER ── */
+    #hdr {
+      display: flex; align-items: center;
+      justify-content: space-between;
+      width: 100%; max-width: 480px;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: clamp(0.95rem, 4vw, 1.4rem);
+      color: var(--white); letter-spacing: 0.05em;
+      text-shadow: 0 0 20px rgba(3,102,214,0.5);
+    }
+    .logo span { color: var(--cyan); }
+
+    .stats { display: flex; gap: 6px; }
+
+    .stat-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 10px; text-align: center;
+      min-width: 54px;
+    }
+    .stat-box .lbl {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.42rem; font-weight: 700;
+      letter-spacing: 0.15em; color: var(--gray);
+      text-transform: uppercase;
+    }
+    .stat-box .val {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(0.8rem, 3vw, 1rem);
+      font-weight: 700; color: var(--cyan);
+      line-height: 1.2;
+    }
+    #best-val { color: var(--green); }
+
+    /* Lives */
+    #lives-wrap {
+      display: flex; gap: 4px; align-items: center;
+    }
+    .life-icon {
+      font-size: clamp(1rem, 3.5vw, 1.3rem);
+      transition: opacity 0.3s, transform 0.3s;
+      filter: drop-shadow(0 0 4px var(--orange));
+    }
+    .life-icon.lost {
+      opacity: 0.15;
+      filter: none;
+      transform: scale(0.8);
+    }
+
+    /* ── CANVAS ── */
+    #canvas-wrap {
+      position: relative;
+      width: 100%; max-width: 480px;
+      flex: 1;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 0 40px rgba(3,102,214,0.12);
+      cursor: crosshair;
+    }
+
+    #canvas {
+      display: block;
+      width: 100%; height: 100%;
+      touch-action: none;
+    }
+
+    /* ── OVERLAY ── */
+    #overlay {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 14px;
+      background: rgba(5,9,15,0.92);
+      backdrop-filter: blur(6px);
+      border-radius: 10px;
+      z-index: 10;
+      transition: opacity 0.3s;
+    }
+    #overlay.hidden { opacity: 0; pointer-events: none; }
+
+    .ov-title {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: clamp(1.6rem, 7vw, 2.8rem);
+      text-align: center; line-height: 1.1;
+    }
+    .ov-sub {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(0.65rem, 2.5vw, 0.85rem);
+      color: var(--gray); text-align: center;
+      letter-spacing: 0.1em; line-height: 1.6;
+      max-width: 280px;
+    }
+    .ov-score {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 700;
+      font-size: clamp(1rem, 4vw, 1.4rem);
+      color: var(--cyan);
+    }
+    .ov-btn {
+      background: var(--blue); color: var(--white);
+      border: none; border-radius: 8px;
+      padding: 12px 32px;
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 700; font-size: 0.9rem;
+      letter-spacing: 0.1em; cursor: pointer;
+      box-shadow: 0 0 24px rgba(3,102,214,0.5);
+      transition: background 0.2s, transform 0.15s;
+    }
+    .ov-btn:hover { background: #1a7fff; transform: translateY(-2px); }
+
+    .chip-legend {
+      display: flex; gap: 16px; flex-wrap: wrap;
+      justify-content: center;
+    }
+    .leg-item {
+      display: flex; align-items: center; gap: 6px;
+      font-size: clamp(0.65rem, 2vw, 0.8rem);
+      font-family: 'Orbitron', sans-serif;
+      letter-spacing: 0.06em;
+    }
+    .leg-dot {
+      width: 12px; height: 12px; border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    /* ── COMBO FLASH ── */
+    #combo-flash {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: clamp(1.5rem, 7vw, 2.5rem);
+      color: var(--cyan);
+      text-shadow: 0 0 30px var(--cyan), 0 0 60px var(--cyan);
+      pointer-events: none;
+      z-index: 20;
+      opacity: 0;
+      transition: none;
+    }
+  </style>
+</head>
+<body>
+<div id="wrap">
+
+  <!-- HEADER -->
+  <div id="hdr">
+    <div class="logo">CHIP <span>NINJA</span></div>
+    <div class="stats">
+      <div class="stat-box">
+        <div class="lbl">Score</div>
+        <div class="val" id="score-val">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="lbl">Best</div>
+        <div class="val" id="best-val">0</div>
+      </div>
+    </div>
+    <div id="lives-wrap">
+      <div class="life-icon" id="life-2">⚡</div>
+      <div class="life-icon" id="life-1">⚡</div>
+      <div class="life-icon" id="life-0">⚡</div>
+    </div>
+  </div>
+
+  <!-- CANVAS -->
+  <div id="canvas-wrap">
+    <canvas id="canvas"></canvas>
+
+    <!-- COMBO FLASH -->
+    <div id="combo-flash"></div>
+
+    <!-- OVERLAY -->
+    <div id="overlay">
+      <div class="ov-title" id="ov-title">⚔️ CHIP<br><span style="color:var(--cyan)">NINJA</span></div>
+      <div class="ov-sub" id="ov-sub">
+        Slice the OLD sockets — spare the NEW ones.<br>
+        Miss 3 old sockets or slice a new one and lose a life!
+      </div>
+      <div class="chip-legend">
+        <div class="leg-item"><div class="leg-dot" style="background:#0366d6;box-shadow:0 0 6px #0366d6"></div><span style="color:#00d4ff">BLUE — SLICE IT</span></div>
+        <div class="leg-item"><div class="leg-dot" style="background:#ef4444;box-shadow:0 0 6px #ef4444"></div><span style="color:#f59e0b">RED/YELLOW — DODGE IT</span></div>
+      </div>
+      <div class="ov-score" id="ov-score" style="display:none"></div>
+      <button class="ov-btn" id="ov-btn" onclick="startGame()">START GAME</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── CANVAS SETUP ───────────────────────────────────────
+const canvas    = document.getElementById('canvas');
+const ctx       = canvas.getContext('2d');
+const wrap      = document.getElementById('canvas-wrap');
+const overlay   = document.getElementById('overlay');
+const scoreEl   = document.getElementById('score-val');
+const bestEl    = document.getElementById('best-val');
+const comboFlash = document.getElementById('combo-flash');
+
+let W, H;
+
+function resize() {
+  const r = wrap.getBoundingClientRect();
+  W = canvas.width  = Math.floor(r.width);
+  H = canvas.height = Math.floor(r.height);
+}
+resize();
+window.addEventListener('resize', () => { resize(); });
+
+// ── GAME STATE ─────────────────────────────────────────
+let chips       = [];
+let particles   = [];
+let slashTrail  = [];
+let score       = 0;
+let best        = parseInt(localStorage.getItem('chip-ninja-best') || '0');
+let lives       = 3;
+let combo       = 0;
+let comboTimer  = 0;
+let running     = false;
+let spawnTimer  = 0;
+let spawnRate   = 180;   // frames between spawns (decreases over time)
+let frameN      = 0;
+let isPointerDown = false;
+let lastPointer = null;
+let difficulty  = 0;
+
+bestEl.textContent = best;
+
+// ── CHIP DEFINITIONS ───────────────────────────────────
+// OLD sockets (slice these) — retired, obsolete sockets, blue variants
+const OLD_CHIPS = [
+  { label: 'Socket AM3',  short: 'AM3',   color: '#0366d6', glow: 'rgba(3,102,214,0.8)',   year: '2009', old: true  },
+  { label: 'Socket AM3+', short: 'AM3+',  color: '#00d4ff', glow: 'rgba(0,212,255,0.8)',   year: '2011', old: true  },
+  { label: 'LGA 1151',    short: '1151',  color: '#1a7fff', glow: 'rgba(26,127,255,0.8)',  year: '2015', old: true  },
+  { label: 'LGA 1150',    short: '1150',  color: '#38bdf8', glow: 'rgba(56,189,248,0.8)',  year: '2013', old: true  },
+  { label: 'Socket FM2',  short: 'FM2',   color: '#0ea5e9', glow: 'rgba(14,165,233,0.8)',  year: '2012', old: true  },
+  { label: 'LGA 1155',    short: '1155',  color: '#7dd3fc', glow: 'rgba(125,211,252,0.8)', year: '2011', old: true  },
+  { label: 'Socket AM2+', short: 'AM2+',  color: '#0366d6', glow: 'rgba(3,102,214,0.8)',   year: '2007', old: true  },
+  { label: 'LGA 775',     short: 'LGA775',color: '#00d4ff', glow: 'rgba(0,212,255,0.8)',   year: '2004', old: true  },
+];
+
+// NEW sockets (dodge these) — current gen, red/yellow variants
+const NEW_CHIPS = [
+  { label: 'Socket AM5',  short: 'AM5',   color: '#ef4444', glow: 'rgba(239,68,68,0.8)',   year: '2022', old: false },
+  { label: 'LGA 1851',    short: '1851',  color: '#f59e0b', glow: 'rgba(245,158,11,0.8)',  year: '2024', old: false },
+  { label: 'LGA 1700',    short: '1700',  color: '#fbbf24', glow: 'rgba(251,191,36,0.8)',  year: '2021', old: false },
+  { label: 'Socket TR5',  short: 'TR5',   color: '#ff6b35', glow: 'rgba(255,107,53,0.8)',  year: '2023', old: false },
+];
+
+// ── SPAWN CHIP ─────────────────────────────────────────
+function spawnChip() {
+  // Weight: fewer new chips — old chips dominate, new ones are rare hazards
+  const newChance = Math.min(0.12 + difficulty * 0.0008, 0.25);
+  const isNew     = Math.random() < newChance;
+  const pool      = isNew ? NEW_CHIPS : OLD_CHIPS;
+  const def       = pool[Math.floor(Math.random() * pool.length)];
+
+  // New chips are bigger — easier to accidentally slice, harder to dodge
+  const baseSize  = isNew ? W * 0.17 : W * 0.12;
+  const size      = baseSize + Math.random() * W * 0.03;
+  const x     = size + Math.random() * (W - size * 2);
+
+  const vx    = (Math.random() - 0.5) * 1.5;
+  const vy    = -(H * 0.0075 + Math.random() * H * 0.004);
+  const rot   = (Math.random() - 0.5) * 0.02;
+  const angle = 0;
+
+  chips.push({
+    ...def,
+    x, y: H + size,
+    vx, vy,
+    rot, angle,
+    size,
+    sliced: false,
+    missed: false,
+    alpha: 1,
+    // half-chip offsets after slice
+    halfOffset: 0,
+  });
+}
+
+// ── PARTICLES ─────────────────────────────────────────
+function spawnParticles(x, y, color, count = 12) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 / count) * i + Math.random() * 0.5;
+    const speed = 2 + Math.random() * 4;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 2,
+      color,
+      alpha: 1,
+      size: 2 + Math.random() * 3,
+      life: 0.7 + Math.random() * 0.3,
+    });
+  }
+}
+
+function spawnScorePop(x, y, text, color) {
+  particles.push({
+    x, y, vx: 0, vy: -2,
+    color, alpha: 1, size: 0,
+    text, life: 0.9,
+    isText: true,
+  });
+}
+
+// ── DRAW CHIP ──────────────────────────────────────────
+function drawChip(c, sliceProgress) {
+  const { x, y, size, color, glow, short, year, angle, alpha, old: isOld } = c;
+  const s = size;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+
+  // Glow
+  ctx.shadowColor = glow;
+  ctx.shadowBlur  = 18;
+
+  // Body
+  const r = s * 0.12;
+  ctx.beginPath();
+  ctx.moveTo(-s/2 + r, -s/2);
+  ctx.lineTo( s/2 - r, -s/2);
+  ctx.arcTo(  s/2,     -s/2,  s/2,     -s/2 + r, r);
+  ctx.lineTo( s/2,      s/2 - r);
+  ctx.arcTo(  s/2,      s/2,  s/2 - r,  s/2,     r);
+  ctx.lineTo(-s/2 + r,  s/2);
+  ctx.arcTo( -s/2,      s/2, -s/2,      s/2 - r, r);
+  ctx.lineTo(-s/2,     -s/2 + r);
+  ctx.arcTo( -s/2,     -s/2, -s/2 + r, -s/2,     r);
+  ctx.closePath();
+
+  // Fill gradient
+  const grad = ctx.createRadialGradient(0, -s*0.1, 0, 0, 0, s * 0.8);
+  grad.addColorStop(0, color + 'cc');
+  grad.addColorStop(1, color + '44');
+  ctx.fillStyle   = grad;
+  ctx.strokeStyle = color;
+  ctx.lineWidth   = 2;
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur  = 0;
+
+  // Inner circuit pattern
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.lineWidth   = 1;
+  const inner     = s * 0.3;
+  // Center square
+  ctx.strokeRect(-inner/2, -inner/2, inner, inner);
+  // Pins
+  const pinLen = s * 0.14;
+  const pinGap = s * 0.18;
+  const sides  = [-pinGap, 0, pinGap];
+  sides.forEach(offset => {
+    // top
+    ctx.beginPath(); ctx.moveTo(offset, -s/2); ctx.lineTo(offset, -s/2 + pinLen); ctx.stroke();
+    // bottom
+    ctx.beginPath(); ctx.moveTo(offset,  s/2); ctx.lineTo(offset,  s/2 - pinLen); ctx.stroke();
+    // left
+    ctx.beginPath(); ctx.moveTo(-s/2, offset); ctx.lineTo(-s/2 + pinLen, offset); ctx.stroke();
+    // right
+    ctx.beginPath(); ctx.moveTo( s/2, offset); ctx.lineTo( s/2 - pinLen, offset); ctx.stroke();
+  });
+
+  // Label
+  ctx.shadowColor = glow;
+  ctx.shadowBlur  = 10;
+  ctx.fillStyle   = '#ffffff';
+  ctx.textAlign   = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font        = `900 ${s * 0.28}px Orbitron, monospace`;
+  ctx.fillText(short, 0, -s * 0.08);
+  ctx.font        = `600 ${s * 0.14}px Exo 2, sans-serif`;
+  ctx.fillStyle   = 'rgba(255,255,255,0.6)';
+  ctx.fillText(year, 0, s * 0.18);
+
+  // NEW badge
+  if (!isOld) {
+    ctx.shadowBlur = 0;
+    ctx.fillStyle  = 'rgba(0,212,255,0.9)';
+    const bw = s * 0.55, bh = s * 0.2;
+    ctx.beginPath();
+    ctx.roundRect(-bw/2, -s/2 - bh - 4, bw, bh, 3);
+    ctx.fill();
+    ctx.fillStyle   = '#05090f';
+    ctx.font        = `700 ${s * 0.13}px Orbitron, monospace`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText('NEW', 0, -s/2 - bh/2 - 4);
+  }
+
+  ctx.restore();
+}
+
+function drawChipSliced(c, half) {
+  // half = 0 (top-left) or 1 (bottom-right)
+  const { x, y, size, color, glow, angle, alpha } = c;
+  const s   = size;
+  const off = c.halfOffset;
+  const dx  = half === 0 ? -off : off;
+  const dy  = half === 0 ? -off * 0.5 : off * 0.5;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x + dx, y + dy);
+  ctx.rotate(angle + (half === 0 ? -0.15 : 0.15));
+
+  ctx.shadowColor = glow;
+  ctx.shadowBlur  = 12;
+
+  // clip diagonal
+  ctx.beginPath();
+  if (half === 0) {
+    ctx.moveTo(-s, -s); ctx.lineTo(s, -s);
+    ctx.lineTo(s * 0.3, s * 0.3); ctx.lineTo(-s, s * 0.3);
+  } else {
+    ctx.moveTo(-s * 0.3, -s * 0.3); ctx.lineTo(s, -s * 0.3);
+    ctx.lineTo(s, s); ctx.lineTo(-s, s); ctx.lineTo(-s * 0.3, -s * 0.3);
+  }
+  ctx.closePath();
+  ctx.clip();
+
+  // Draw body
+  ctx.beginPath();
+  const r = s * 0.12;
+  ctx.moveTo(-s/2 + r, -s/2);
+  ctx.lineTo( s/2 - r, -s/2);
+  ctx.arcTo(  s/2, -s/2,  s/2, -s/2 + r, r);
+  ctx.lineTo( s/2,  s/2 - r);
+  ctx.arcTo(  s/2,  s/2,  s/2 - r,  s/2, r);
+  ctx.lineTo(-s/2 + r,  s/2);
+  ctx.arcTo( -s/2,  s/2, -s/2,  s/2 - r, r);
+  ctx.lineTo(-s/2, -s/2 + r);
+  ctx.arcTo( -s/2, -s/2, -s/2 + r, -s/2, r);
+  ctx.closePath();
+  const grad = ctx.createRadialGradient(0, -s*0.1, 0, 0, 0, s * 0.8);
+  grad.addColorStop(0, color + 'cc');
+  grad.addColorStop(1, color + '33');
+  ctx.fillStyle   = grad;
+  ctx.strokeStyle = color;
+  ctx.lineWidth   = 2;
+  ctx.fill(); ctx.stroke();
+
+  // Slice face — glowing cut line
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha = alpha * 0.8;
+  ctx.translate(x + dx, y + dy);
+  ctx.rotate(angle);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth   = 2;
+  ctx.shadowColor = '#ffffff';
+  ctx.shadowBlur  = 8;
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.5, -s * 0.1);
+  ctx.lineTo( s * 0.5,  s * 0.1);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ── DRAW SLASH TRAIL ───────────────────────────────────
+function drawSlash() {
+  if (slashTrail.length < 2) return;
+  ctx.save();
+  for (let i = 1; i < slashTrail.length; i++) {
+    const a    = slashTrail[i - 1];
+    const b    = slashTrail[i];
+    const prog = i / slashTrail.length;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = `rgba(0,212,255,${prog * 0.8})`;
+    ctx.lineWidth   = prog * 8;
+    ctx.lineCap     = 'round';
+    ctx.shadowColor = '#00d4ff';
+    ctx.shadowBlur  = prog * 20;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ── SLICE DETECTION ────────────────────────────────────
+function checkSlice(x1, y1, x2, y2) {
+  chips.forEach(c => {
+    if (c.sliced || c.missed) return;
+
+    // Line-circle intersection
+    const dx = x2 - x1, dy = y2 - y1;
+    const fx = x1 - c.x, fy = y1 - c.y;
+    const len = Math.sqrt(dx*dx + dy*dy);
+    if (len < 1) return;
+    const t = Math.max(0, Math.min(1, -(fx*dx + fy*dy) / (len*len)));
+    const nearX = x1 + t * dx - c.x;
+    const nearY = y1 + t * dy - c.y;
+    const dist  = Math.sqrt(nearX*nearX + nearY*nearY);
+
+    if (dist < c.size * 0.55) {
+      c.sliced    = true;
+      c.halfOffset = 0;
+
+      if (c.old) {
+        // Good slice!
+        combo++;
+        comboTimer = 90;
+        const pts  = combo >= 3 ? combo * 10 : 10;
+        score     += pts;
+        scoreEl.textContent = score;
+        if (score > best) {
+          best = score;
+          bestEl.textContent = best;
+          localStorage.setItem('chip-ninja-best', best);
+        }
+        spawnParticles(c.x, c.y, c.color, 16);
+        spawnScorePop(c.x, c.y - c.size, combo >= 3 ? `COMBO x${combo}!` : `+${pts}`, combo >= 3 ? '#00d4ff' : '#ffffff');
+        if (combo >= 3) showComboFlash(`x${combo} COMBO!`);
+      } else {
+        // Bad slice — lose a life
+        combo = 0;
+        spawnParticles(c.x, c.y, '#ef4444', 20);
+        spawnScorePop(c.x, c.y - c.size, 'WRONG CHIP!', '#ef4444');
+        loseLife();
+      }
+    }
+  });
+}
+
+// ── LIVES ──────────────────────────────────────────────
+function updateLivesUI() {
+  for (let i = 0; i < 3; i++) {
+    const el = document.getElementById(`life-${i}`);
+    el.classList.toggle('lost', i >= lives);
+  }
+}
+
+function loseLife() {
+  lives--;
+  updateLivesUI();
+  // Flash red
+  canvas.style.transition = 'box-shadow 0.1s';
+  canvas.style.boxShadow  = '0 0 60px 20px rgba(239,68,68,0.7) inset';
+  setTimeout(() => { canvas.style.boxShadow = ''; }, 300);
+  if (lives <= 0) endGame();
+}
+
+// ── COMBO FLASH ────────────────────────────────────────
+let comboFlashTimer = null;
+function showComboFlash(text) {
+  comboFlash.textContent = text;
+  comboFlash.style.opacity = '1';
+  comboFlash.style.transition = 'none';
+  comboFlash.style.transform  = 'translate(-50%, -50%) scale(1.3)';
+  clearTimeout(comboFlashTimer);
+  comboFlashTimer = setTimeout(() => {
+    comboFlash.style.transition = 'opacity 0.4s, transform 0.4s';
+    comboFlash.style.opacity    = '0';
+    comboFlash.style.transform  = 'translate(-50%, -50%) scale(0.8)';
+  }, 600);
+}
+
+// ── GAME LOOP ──────────────────────────────────────────
+const GRAVITY = () => H * 0.000065;
+
+function update() {
+  frameN++;
+  difficulty++;
+
+  // Spawn
+  spawnTimer++;
+  const rate = Math.max(60, spawnRate - Math.floor(difficulty / 100));
+  if (spawnTimer >= rate) {
+    spawnTimer = 0;
+    spawnChip();
+    // Occasionally spawn 2
+    if (difficulty > 800 && Math.random() < 0.2) spawnChip();
+  }
+
+  // Combo decay
+  if (comboTimer > 0) {
+    comboTimer--;
+    if (comboTimer === 0) combo = 0;
+  }
+
+  // Update chips
+  chips.forEach(c => {
+    c.vy    += GRAVITY();
+    c.x     += c.vx;
+    c.y     += c.vy;
+    c.angle += c.rot;
+
+    if (c.sliced) {
+      c.halfOffset += 3;
+      c.alpha       = Math.max(0, c.alpha - 0.04);
+    }
+
+    // Missed old chip — lose life
+    if (!c.sliced && !c.missed && c.old && c.y > H + c.size) {
+      c.missed = true;
+      combo    = 0;
+      loseLife();
+      spawnScorePop(c.x, H - 40, 'MISSED!', '#f59e0b');
+    }
+  });
+
+  // Clean up off-screen / faded
+  chips = chips.filter(c => {
+    if (c.alpha <= 0) return false;
+    if (c.y > H + c.size * 2 && c.x > -c.size * 2 && c.x < W + c.size * 2) return !c.sliced;
+    return c.y < H + c.size * 3;
+  });
+
+  // Update particles
+  particles.forEach(p => {
+    p.x += p.vx; p.y += p.vy;
+    if (!p.isText) p.vy += 0.15;
+    p.alpha -= 1 / (p.life * 60);
+  });
+  particles = particles.filter(p => p.alpha > 0);
+
+  // Trim slash trail
+  slashTrail = slashTrail.slice(-16);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  // Background
+  ctx.fillStyle = '#05090f';
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid
+  ctx.save();
+  ctx.strokeStyle = 'rgba(3,102,214,0.07)';
+  ctx.lineWidth   = 1;
+  const gs = 32;
+  for (let x = 0; x < W; x += gs) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = 0; y < H; y += gs) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  ctx.restore();
+
+  // Slash trail
+  drawSlash();
+
+  // Chips
+  chips.forEach(c => {
+    if (c.sliced) {
+      drawChipSliced(c, 0);
+      drawChipSliced(c, 1);
+    } else {
+      drawChip(c);
+    }
+  });
+
+  particles.forEach(p => {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.alpha);
+    if (p.isText) {
+      ctx.font        = `700 ${clamp(W * 0.04, 12, 22)}px Orbitron, monospace`;
+      ctx.fillStyle   = p.color;
+      ctx.textAlign   = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur  = 10;
+      ctx.fillText(p.text, p.x, p.y);
+    } else {
+      ctx.fillStyle   = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur  = 8;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  });
+}
+
+function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+
+let raf;
+function loop() {
+  if (!running) return;
+  update();
+  draw();
+  raf = requestAnimationFrame(loop);
+}
+
+// ── GAME CONTROL ───────────────────────────────────────
+function startGame() {
+  chips      = [];
+  particles  = [];
+  slashTrail = [];
+  score      = 0;
+  lives      = 3;
+  combo      = 0;
+  comboTimer = 0;
+  difficulty = 0;
+  spawnTimer = 0;
+  frameN     = 0;
+  running    = true;
+
+  scoreEl.textContent = 0;
+  updateLivesUI();
+
+  overlay.classList.add('hidden');
+  cancelAnimationFrame(raf);
+  loop();
+}
+
+function endGame() {
+  running = false;
+  cancelAnimationFrame(raf);
+
+  if (score > best) {
+    best = score;
+    bestEl.textContent = best;
+    localStorage.setItem('chip-ninja-best', best);
+  }
+
+  setTimeout(() => {
+    document.getElementById('ov-title').innerHTML = 'GAME<br><span style="color:var(--red)">OVER</span>';
+    document.getElementById('ov-sub').textContent  = 'Your blade has failed. The chips escaped.';
+    const sc = document.getElementById('ov-score');
+    sc.style.display  = 'block';
+    sc.textContent    = `Score: ${score}  •  Best: ${best}`;
+    document.getElementById('ov-btn').textContent  = 'PLAY AGAIN';
+    overlay.classList.remove('hidden');
+  }, 600);
+}
+
+// ── POINTER INPUT ──────────────────────────────────────
+function getCanvasPos(clientX, clientY) {
+  const rect  = canvas.getBoundingClientRect();
+  const scaleX = W / rect.width;
+  const scaleY = H / rect.height;
+  return {
+    x: (clientX - rect.left) * scaleX,
+    y: (clientY - rect.top)  * scaleY,
+  };
+}
+
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  isPointerDown = true;
+  const p = getCanvasPos(e.clientX, e.clientY);
+  slashTrail = [p];
+  lastPointer = p;
+});
+
+canvas.addEventListener('pointermove', e => {
+  e.preventDefault();
+  if (!isPointerDown || !running) return;
+  const p = getCanvasPos(e.clientX, e.clientY);
+  slashTrail.push(p);
+  if (lastPointer) checkSlice(lastPointer.x, lastPointer.y, p.x, p.y);
+  lastPointer = p;
+});
+
+function endSlice() {
+  isPointerDown = false;
+  lastPointer   = null;
+  slashTrail    = [];
+}
+
+canvas.addEventListener('pointerup',     e => { e.preventDefault(); endSlice(); });
+canvas.addEventListener('pointercancel', e => { e.preventDefault(); endSlice(); });
+canvas.addEventListener('pointerleave',  e => { endSlice(); });
+document.addEventListener('pointerup',   e => { endSlice(); });
+
+// Prevent context menu on long press
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+</script>
+</body>
+</html>
